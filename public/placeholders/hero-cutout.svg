@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 760" fill="none">
+  <circle cx="300" cy="195" r="92" fill="#0B0B0B"/>
+  <path d="M208 180C208 115 250 85 305 85C360 85 395 118 395 175C370 155 340 148 300 148C260 148 230 160 208 180Z" fill="#1B1B1B"/>
+  <rect x="262" y="275" width="76" height="65" fill="#0B0B0B"/>
+  <path d="M110 760L138 430C146 360 198 325 262 320H338C402 325 454 360 462 430L490 760H110Z" fill="#0B0B0B"/>
+  <path d="M240 322L300 410L360 322" stroke="#FFE81F" stroke-width="8" stroke-linecap="square"/>
+  <rect x="338" y="455" width="84" height="26" rx="13" fill="#FFE81F"/>
+  <text x="380" y="473" text-anchor="middle" font-family="sans-serif" font-weight="800" font-size="12" fill="#0B0B0B">DEV</text>
+</svg>
