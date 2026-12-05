@@ -5,6 +5,7 @@ import Image from "next/image";
 import { Upload, Trash2, Loader2 } from "lucide-react";
 import { createClient, isSupabaseConfigured } from "@/lib/supabase/client";
 import { compressToWebP } from "@/lib/image-compress";
+import { getErrorMessage } from "@/lib/error-message";
 import { useToast } from "@/components/ui/Toast";
 
 interface ImageUploaderProps {
@@ -69,10 +70,8 @@ export function ImageUploader({
           : "Gambar berhasil dikompresi ke WebP & diunggah."
       );
     } catch (err) {
-      toast(
-        err instanceof Error ? err.message : "Gagal mengunggah file.",
-        "error"
-      );
+      console.error("Failed to upload file:", err);
+      toast(getErrorMessage(err, "Gagal mengunggah file."), "error");
     } finally {
       setUploading(false);
       if (inputRef.current) inputRef.current.value = "";

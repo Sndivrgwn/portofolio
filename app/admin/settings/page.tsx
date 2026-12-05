@@ -6,6 +6,7 @@ import { createClient, isSupabaseConfigured } from "@/lib/supabase/client";
 import { SEED_PORTFOLIO_DATA } from "@/lib/seed-data";
 import { siteSettingsSchema } from "@/lib/validators";
 import { triggerRevalidate } from "@/lib/revalidate-client";
+import { getErrorMessage } from "@/lib/error-message";
 import { useToast } from "@/components/ui/Toast";
 import { ImageUploader } from "@/components/admin/ImageUploader";
 
@@ -89,7 +90,8 @@ export default function AdminSettingsPage() {
       await triggerRevalidate();
       toast("Pengaturan situs disimpan & cache diperbarui!");
     } catch (err) {
-      toast(err instanceof Error ? err.message : "Gagal menyimpan.", "error");
+      console.error("Failed to save settings:", err);
+      toast(getErrorMessage(err, "Gagal menyimpan."), "error");
     } finally {
       setSaving(false);
     }

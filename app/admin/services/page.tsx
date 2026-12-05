@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import { ArrowDown, ArrowUp, Plus, Save, Trash2 } from "lucide-react";
 import { createClient, isSupabaseConfigured } from "@/lib/supabase/client";
 import { triggerRevalidate } from "@/lib/revalidate-client";
+import { getErrorMessage } from "@/lib/error-message";
 import { useToast } from "@/components/ui/Toast";
 import { ImageUploader } from "@/components/admin/ImageUploader";
 import type { ServiceItem } from "@/lib/types";
@@ -101,7 +102,8 @@ export default function AdminServicesPage() {
       await triggerRevalidate();
       toast("Layanan berhasil disimpan!");
     } catch (err) {
-      toast(err instanceof Error ? err.message : "Gagal menyimpan.", "error");
+      console.error("Failed to save services:", err);
+      toast(getErrorMessage(err, "Gagal menyimpan."), "error");
     } finally {
       setSaving(false);
     }

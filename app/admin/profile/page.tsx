@@ -5,6 +5,7 @@ import { Save } from "lucide-react";
 import { createClient, isSupabaseConfigured } from "@/lib/supabase/client";
 import { SEED_PORTFOLIO_DATA } from "@/lib/seed-data";
 import { triggerRevalidate } from "@/lib/revalidate-client";
+import { getErrorMessage } from "@/lib/error-message";
 import { useToast } from "@/components/ui/Toast";
 import { ImageUploader } from "@/components/admin/ImageUploader";
 
@@ -36,13 +37,16 @@ export default function AdminProfilePage() {
         return;
       }
       const supabase = createClient();
-      const { data } = await supabase
+      const { data, error } = await supabase
         .from("profile")
         .select("*")
         .limit(1)
         .maybeSingle();
 
-      if (data) {
+      if (error) {
+        console.error("Failed to load profile:", error);
+        toast(getErrorMessage(error, "Gagal memuat profil dari database."), "error");
+      } else if (data) {
         setProfileId(data.id);
         setForm({
           name: data.name || "",
@@ -62,7 +66,7 @@ export default function AdminProfilePage() {
       setLoading(false);
     }
     load();
-  }, []);
+  }, [toast]);
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -95,10 +99,8 @@ export default function AdminProfilePage() {
       await triggerRevalidate();
       toast("Profil & Hero berhasil diperbarui!");
     } catch (err) {
-      toast(
-        err instanceof Error ? err.message : "Gagal menyimpan profil.",
-        "error"
-      );
+      console.error("Failed to save profile:", err);
+      toast(getErrorMessage(err, "Gagal menyimpan profil."), "error");
     } finally {
       setSaving(false);
     }

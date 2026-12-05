@@ -5,6 +5,7 @@ import { Plus, Save, Trash2 } from "lucide-react";
 import { createClient, isSupabaseConfigured } from "@/lib/supabase/client";
 import { SEED_PORTFOLIO_DATA } from "@/lib/seed-data";
 import { triggerRevalidate } from "@/lib/revalidate-client";
+import { getErrorMessage } from "@/lib/error-message";
 import { useToast } from "@/components/ui/Toast";
 import type { EducationItem, ExperienceItem } from "@/lib/types";
 
@@ -91,7 +92,8 @@ export default function AdminAboutPage() {
       await triggerRevalidate();
       toast("Data About berhasil disimpan!");
     } catch (err) {
-      toast(err instanceof Error ? err.message : "Gagal menyimpan.", "error");
+      console.error("Failed to save about:", err);
+      toast(getErrorMessage(err, "Gagal menyimpan."), "error");
     } finally {
       setSaving(false);
     }

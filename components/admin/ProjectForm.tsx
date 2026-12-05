@@ -7,6 +7,7 @@ import { Eye, Plus, Save, Trash2, X } from "lucide-react";
 import { createClient, isSupabaseConfigured } from "@/lib/supabase/client";
 import { projectSchema, slugify } from "@/lib/validators";
 import { triggerRevalidate } from "@/lib/revalidate-client";
+import { getErrorMessage } from "@/lib/error-message";
 import { useToast } from "@/components/ui/Toast";
 import { ImageUploader } from "./ImageUploader";
 import { BlockBuilder } from "./BlockBuilder";
@@ -212,10 +213,8 @@ export function ProjectForm({ initialProject }: ProjectFormProps) {
       router.push("/admin/projects");
       router.refresh();
     } catch (err) {
-      toast(
-        err instanceof Error ? err.message : "Gagal menyimpan proyek.",
-        "error"
-      );
+      console.error("Failed to save project:", err);
+      toast(getErrorMessage(err, "Gagal menyimpan proyek."), "error");
     } finally {
       setSaving(false);
     }
