@@ -1,12 +1,13 @@
 "use client";
 
-import React, { useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Image from "next/image";
-import { Upload, Trash2, Loader2 } from "lucide-react";
+import { Upload, Trash2, Loader2, Crop } from "lucide-react";
 import { createClient, isSupabaseConfigured } from "@/lib/supabase/client";
 import { compressToWebP } from "@/lib/image-compress";
 import { getErrorMessage } from "@/lib/error-message";
 import { useToast } from "@/components/ui/Toast";
+import { ImageEditorModal } from "@/components/admin/ImageEditorModal";
 
 interface ImageUploaderProps {
   label: string;
@@ -17,6 +18,13 @@ interface ImageUploaderProps {
   helperText?: string;
   maxWidth?: number;
   isPdf?: boolean;
+}
+
+interface EditorSession {
+  src: string;
+  fileName: string;
+  originalFile?: File;
+  isObjectUrl: boolean;
 }
 
 export function ImageUploader({
@@ -31,12 +39,28 @@ export function ImageUploader({
 }: ImageUploaderProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
+  const [editorSession, setEditorSession] = useState<EditorSession | null>(
+    null
+  );
   const { toast } = useToast();
 
-  const handleFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+  // Cleanup object URL when editor closes or component unmounts
+  useEffect(() => {
+    return () => {
+      if (editorSession?.isObjectUrl) {
+        URL.revokeObjectURL(editorSession.src);
+      }
+    };
+  }, [editorSession]);
 
+  const closeEditor = () => {
+    if (editorSession?.isObjectUrl) {
+      URL.revokeObjectURL(editorSession.src);
+    }
+    setEditorSession(null);
+  };
+
+  const uploadProcessedFile = async (fileToUpload: File, skipCompress = false) => {
     if (!isSupabaseConfigured()) {
       toast("Konfigurasi Supabase di .env.local untuk upload file.", "error");
       return;
@@ -44,9 +68,10 @@ export function ImageUploader({
 
     setUploading(true);
     try {
-      const processed = isPdf
-        ? file
-        : await compressToWebP(file, { maxWidth, quality: 0.84 });
+      const processed =
+        isPdf || skipCompress
+          ? fileToUpload
+          : await compressToWebP(fileToUpload, { maxWidth, quality: 0.84 });
 
       const supabase = createClient();
       const safeName = processed.name.replace(/[^a-zA-Z0-9._-]/g, "_");
@@ -67,7 +92,7 @@ export function ImageUploader({
       toast(
         isPdf
           ? "File PDF berhasil diunggah."
-          : "Gambar berhasil dikompresi ke WebP & diunggah."
+          : "Gambar berhasil disimpan & diunggah ke WebP."
       );
     } catch (err) {
       console.error("Failed to upload file:", err);
@@ -75,6 +100,57 @@ export function ImageUploader({
     } finally {
       setUploading(false);
       if (inputRef.current) inputRef.current.value = "";
+    }
+  };
+
+  const handleFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    if (!isSupabaseConfigured()) {
+      toast("Konfigurasi Supabase di .env.local untuk upload file.", "error");
+      if (inputRef.current) inputRef.current.value = "";
+      return;
+    }
+
+    // PDFs and SVGs upload directly without raster crop editor
+    if (isPdf || file.type === "image/svg+xml") {
+      await uploadProcessedFile(file, false);
+      return;
+    }
+
+    // Open Photoshop-style crop/resize editor before uploading
+    const objectUrl = URL.createObjectURL(file);
+    setEditorSession({
+      src: objectUrl,
+      fileName: file.name,
+      originalFile: file,
+      isObjectUrl: true,
+    });
+    if (inputRef.current) inputRef.current.value = "";
+  };
+
+  const handleEditExisting = () => {
+    if (!value) return;
+    const guessedName =
+      value.split("/").pop()?.split("?")[0] || "edited-image.webp";
+    setEditorSession({
+      src: value,
+      fileName: guessedName,
+      isObjectUrl: false,
+    });
+  };
+
+  const handleApplyEdit = async (editedFile: File) => {
+    closeEditor();
+    await uploadProcessedFile(editedFile, true);
+  };
+
+  const handleSkipEdit = async () => {
+    const orig = editorSession?.originalFile;
+    closeEditor();
+    if (orig) {
+      await uploadProcessedFile(orig, false);
     }
   };
 
@@ -91,14 +167,27 @@ export function ImageUploader({
             sizes="384px"
             className="object-contain p-2"
           />
-          <button
-            type="button"
-            onClick={() => onChange("")}
-            aria-label="Hapus gambar"
-            className="absolute top-2 right-2 rounded-full bg-brand-ink p-1.5 text-brand-paper hover:bg-red-600"
-          >
-            <Trash2 className="h-4 w-4" />
-          </button>
+          <div className="absolute top-2 right-2 flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={handleEditExisting}
+              disabled={uploading}
+              aria-label="Edit & crop gambar"
+              title="Edit, crop, resize & putar gambar"
+              className="inline-flex items-center gap-1 rounded-full bg-brand-blue px-2.5 py-1.5 text-[11px] font-bold uppercase tracking-wider text-brand-paper shadow hover:bg-brand-blue-deep disabled:opacity-50"
+            >
+              <Crop className="h-3.5 w-3.5" />
+              <span>Edit</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => onChange("")}
+              aria-label="Hapus gambar"
+              className="rounded-full bg-brand-ink p-1.5 text-brand-paper shadow hover:bg-red-600"
+            >
+              <Trash2 className="h-4 w-4" />
+            </button>
+          </div>
         </div>
       )}
 
@@ -150,11 +239,25 @@ export function ImageUploader({
           ) : (
             <Upload className="h-4 w-4" />
           )}
-          <span>{uploading ? "Mengunggah..." : isPdf ? "Upload PDF" : "Upload WebP"}</span>
+          <span>
+            {uploading ? "Mengunggah..." : isPdf ? "Upload PDF" : "Upload & Edit"}
+          </span>
         </button>
       </div>
 
       {helperText && <p className="text-xs text-brand-muted">{helperText}</p>}
+
+      {editorSession && (
+        <ImageEditorModal
+          src={editorSession.src}
+          fileName={editorSession.fileName}
+          maxWidth={maxWidth}
+          allowSkip={Boolean(editorSession.originalFile)}
+          onCancel={closeEditor}
+          onSkip={handleSkipEdit}
+          onApply={handleApplyEdit}
+        />
+      )}
     </div>
   );
 }
